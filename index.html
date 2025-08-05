@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Primitiv - Slack Authorization</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            margin: 0;
+            padding: 40px 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 16px;
+            padding: 40px;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.1);
+            max-width: 500px;
+            width: 100%;
+        }
+        
+        .logo {
+            font-size: 48px;
+            margin-bottom: 20px;
+        }
+        
+        h1 {
+            color: #111827;
+            margin: 0 0 16px 0;
+            font-size: 24px;
+            font-weight: 600;
+        }
+        
+        p {
+            color: #6b7280;
+            margin: 0 0 24px 0;
+            font-size: 16px;
+            line-height: 1.5;
+        }
+        
+        .status {
+            padding: 16px;
+            border-radius: 8px;
+            margin: 20px 0;
+            font-weight: 500;
+        }
+        
+        .success {
+            background: #d1fae5;
+            color: #065f46;
+            border: 1px solid #a7f3d0;
+        }
+        
+        .error {
+            background: #fee2e2;
+            color: #991b1b;
+            border: 1px solid #fecaca;
+        }
+        
+        .loading {
+            background: #dbeafe;
+            color: #1e40af;
+            border: 1px solid #bfdbfe;
+        }
+        
+        .button {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 500;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-block;
+            transition: all 0.2s;
+        }
+        
+        .button:hover {
+            background: #2563eb;
+            transform: translateY(-1px);
+        }
+        
+        .code-display {
+            background: #f3f4f6;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 12px;
+            margin: 16px 0;
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 14px;
+            word-break: break-all;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="logo">🚀</div>
+        <h1>Primitiv Toolbar</h1>
+        <p>Connecting your Slack workspace...</p>
+        
+        <div id="loading" class="status loading">
+            Processing authorization...
+        </div>
+        
+        <div id="success" class="status success" style="display: none;">
+            ✅ Authorization successful! You can close this window.
+        </div>
+        
+        <div id="error" class="status error" style="display: none;">
+            ❌ <span id="error-message">Authorization failed</span>
+        </div>
+        
+        <div id="manual-code" style="display: none;">
+            <p><strong>Copy this authorization code:</strong></p>
+            <div id="auth-code" class="code-display"></div>
+            <p style="font-size: 14px; color: #6b7280;">
+                Paste this code back into the Primitiv extension to complete the setup.
+            </p>
+        </div>
+    </div>
+
+    <script>
+        // Handle OAuth callback
+        async function handleCallback() {
+            try {
+                // Get URL parameters
+                const urlParams = new URLSearchParams(window.location.search);
+                const code = urlParams.get('code');
+                const state = urlParams.get('state');
+                const error = urlParams.get('error');
+                
+                if (error) {
+                    showError(error);
+                    return;
+                }
+                
+                if (!code) {
+                    showError('No authorization code received');
+                    return;
+                }
+                
+                // Try to send message to opener (extension)
+                if (window.opener) {
+                    try {
+                        window.opener.postMessage({
+                            type: 'SLACK_OAUTH_SUCCESS',
+                            code: code,
+                            state: state
+                        }, '*');
+                        
+                        // Show success and close after delay
+                        showSuccess();
+                        setTimeout(() => {
+                            window.close();
+                        }, 2000);
+                        
+                    } catch (e) {
+                        // If postMessage fails, show manual code
+                        showManualCode(code);
+                    }
+                } else {
+                    // No opener, show manual code
+                    showManualCode(code);
+                }
+                
+            } catch (error) {
+                console.error('OAuth callback error:', error);
+                showError('Failed to process authorization');
+            }
+        }
+        
+        function showSuccess() {
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('success').style.display = 'block';
+        }
+        
+        function showError(message) {
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('error').style.display = 'block';
+            document.getElementById('error-message').textContent = message;
+        }
+        
+        function showManualCode(code) {
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('manual-code').style.display = 'block';
+            document.getElementById('auth-code').textContent = code;
+        }
+        
+        // Start handling the callback when page loads
+        document.addEventListener('DOMContentLoaded', handleCallback);
+    </script>
+</body>
+</html> 
